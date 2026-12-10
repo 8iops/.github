@@ -1,0 +1,58 @@
+name: Context sync (reusable)
+# Called from each 8iops repository. Validates .github/context.json, renders the
+# deterministic README context block and opens (or refreshes) one pull request.
+# Agent-written summaries are not produced here; they arrive as reviewed PRs.
+on:
+  workflow_call:
+    inputs:
+      closes-issue:
+        description: Standing issue number to reference with "Closes #N" when the repository requires one.
+        type: string
+        default: ""
+      tools-ref:
+        description: Ref of 8iops/.github to load the renderer from.
+        type: string
+        default: main
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: 8iops/.github
+          ref: ${{ inputs.tools-ref }}
+          path: .ctx-tools
+          persist-credentials: false
+      - name: Validate manifest
+        run: python3 .ctx-tools/context/render.py --repo "$GITHUB_REPOSITORY" --check
+      - name: Render README context block
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .ctx-tools/context/render.py --repo "$GITHUB_REPOSITORY"
+      - name: Open or refresh pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOSES: ${{ inputs.closes-issue }}
+        run: |
+          rm -rf .ctx-tools
+          if git diff --quiet -- README.md; then echo "No context change"; exit 0; fi
+          branch=context-sync/readme
+          git config user.name "8iops-context[bot]"
+          git config user.email "context-bot@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add README.md
+          git commit -m "Refresh README context block"
+          git push --force origin "$branch"
+          body="Automated refresh of the README context block from \`.github/context.json\` and GitHub data."
+          if [ -n "$CLOSES" ]; then body="$body"$'\n\n'"Closes #$CLOSES"; fi
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:$branch&state=open" --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Refresh README context block" \
+              -f head="$branch" -f base="${{ github.event.repository.default_branch }}" -f body="$body"
+          fi
