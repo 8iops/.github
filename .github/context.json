@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "product": "8iops",
+  "role": "tooling",
+  "summary": "Organization profile, repository context manifest format and the shared workflow that keeps every 8iops README, Pages and Wiki linked and current.",
+  "audience": ["engineers", "agents"],
+  "surfaces": {"pages": null, "wiki": false},
+  "related": [
+    {"repo": "8iops/agent-gitops", "relation": "8i product source, Pages site and GitOps delivery"},
+    {"repo": "8iops/product-prd", "relation": "product rationale, PRDs and ledger"},
+    {"repo": "8iops/re8ch-plugin", "relation": "client plugin for AI tools"},
+    {"repo": "re8ch/agent-town", "relation": "RE8CH tenant showcase of self-hosted agents"}
+  ]
+}
